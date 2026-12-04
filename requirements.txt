@@ -1,0 +1,5 @@
+Pillow>=11.3
+numpy
+scipy
+
+ispc_texcomp==1.0.1

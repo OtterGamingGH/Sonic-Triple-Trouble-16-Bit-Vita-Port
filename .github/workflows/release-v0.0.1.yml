@@ -1,0 +1,30 @@
+name: Publish v0.0.1 pre-release
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v0.0.1.yml']
+
+permissions:
+  contents: write
+
+concurrency: release-v0.0.1
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release inputs
+        run: |
+          sha256sum --check docs/loader.sha256
+          python -m py_compile build.py patcher.py verify.py
+          test -s CHANGELOG.md
+      - name: Publish very experimental pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.0.1 >/dev/null 2>&1; then
+            exit 0
+          fi
+          gh release create v0.0.1 --target "$GITHUB_SHA" --title v0.0.1 --prerelease --notes-file CHANGELOG.md

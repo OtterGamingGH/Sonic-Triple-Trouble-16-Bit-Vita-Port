@@ -1,0 +1,228 @@
+diff --git a/Alc/ALu.c b/Alc/ALu.c
+index 03abb11..9fbb9e7 100644
+--- a/Alc/ALu.c
++++ b/Alc/ALu.c
+@@ -192,14 +192,16 @@ static void aluMatrixfFloat3(ALfloat *vec, ALfloat w, const aluMatrixf *mtx)
+     vec[2] = v[0]*mtx->m[0][2] + v[1]*mtx->m[1][2] + v[2]*mtx->m[2][2] + v[3]*mtx->m[3][2];
+ }
+ 
+-static aluVector aluMatrixfVector(const aluMatrixf *mtx, const aluVector *vec)
++static void aluMatrixfVector(ALfloat result[4], const aluMatrixf *mtx, const aluVector *vec)
+ {
+-    aluVector v;
+-    v.v[0] = vec->v[0]*mtx->m[0][0] + vec->v[1]*mtx->m[1][0] + vec->v[2]*mtx->m[2][0] + vec->v[3]*mtx->m[3][0];
+-    v.v[1] = vec->v[0]*mtx->m[0][1] + vec->v[1]*mtx->m[1][1] + vec->v[2]*mtx->m[2][1] + vec->v[3]*mtx->m[3][1];
+-    v.v[2] = vec->v[0]*mtx->m[0][2] + vec->v[1]*mtx->m[1][2] + vec->v[2]*mtx->m[2][2] + vec->v[3]*mtx->m[3][2];
+-    v.v[3] = vec->v[0]*mtx->m[0][3] + vec->v[1]*mtx->m[1][3] + vec->v[2]*mtx->m[2][3] + vec->v[3]*mtx->m[3][3];
+-    return v;
++    /* AAPCS aggregate-return storage need not match aluVector's 16-byte
++     * alignment. Copy from scalar storage and allow result to alias vec. */
++    ALfloat v[4];
++    v[0] = vec->v[0]*mtx->m[0][0] + vec->v[1]*mtx->m[1][0] + vec->v[2]*mtx->m[2][0] + vec->v[3]*mtx->m[3][0];
++    v[1] = vec->v[0]*mtx->m[0][1] + vec->v[1]*mtx->m[1][1] + vec->v[2]*mtx->m[2][1] + vec->v[3]*mtx->m[3][1];
++    v[2] = vec->v[0]*mtx->m[0][2] + vec->v[1]*mtx->m[1][2] + vec->v[2]*mtx->m[2][2] + vec->v[3]*mtx->m[3][2];
++    v[3] = vec->v[0]*mtx->m[0][3] + vec->v[1]*mtx->m[1][3] + vec->v[2]*mtx->m[2][3] + vec->v[3]*mtx->m[3][3];
++    memcpy(result, v, sizeof(v));
+ }
+ 
+ 
+@@ -421,7 +423,7 @@ static bool CalcListenerParams(ALCcontext *Context)
+     aluMatrixfSetRow(&Listener->Params.Matrix, 3, -P[0], -P[1], -P[2], 1.0f);
+ 
+     aluVectorSet(&vel, props->Velocity[0], props->Velocity[1], props->Velocity[2], 0.0f);
+-    Listener->Params.Velocity = aluMatrixfVector(&Listener->Params.Matrix, &vel);
++    aluMatrixfVector(Listener->Params.Velocity.v, &Listener->Params.Matrix, &vel);
+ 
+     Listener->Params.Gain = props->Gain * Context->GainBoost;
+ 
+@@ -1223,9 +1225,9 @@ static void CalcAttnSourceParams(ALvoice *voice, const struct ALvoiceProps *prop
+     {
+         const aluMatrixf *Matrix = &Listener->Params.Matrix;
+         /* Transform source vectors */
+-        Position = aluMatrixfVector(Matrix, &Position);
+-        Velocity = aluMatrixfVector(Matrix, &Velocity);
+-        Direction = aluMatrixfVector(Matrix, &Direction);
++        aluMatrixfVector(Position.v, Matrix, &Position);
++        aluMatrixfVector(Velocity.v, Matrix, &Velocity);
++        aluMatrixfVector(Direction.v, Matrix, &Direction);
+     }
+     else
+     {
+diff --git a/Alc/alconfig.c b/Alc/alconfig.c
+index 4e1e680..e6a6793 100644
+--- a/Alc/alconfig.c
++++ b/Alc/alconfig.c
+@@ -426,7 +426,7 @@ void ReadALConfig(void)
+     const char* config_paths[] =
+     {
+         "app0:/alsoft.conf",
+-        "ux0:/data/openal/alsoft.conf"
++        "ux0:/data/stt/al/alsoft.conf"
+     };
+ 
+     FILE* f;
+diff --git a/Alc/backends/vita.c b/Alc/backends/vita.c
+index f7c5d26..07893b1 100644
+--- a/Alc/backends/vita.c
++++ b/Alc/backends/vita.c
+@@ -83,7 +83,7 @@ static void ALCvitaPlayback_Construct(ALCvitaPlayback *self, ALCdevice *device)
+ 
+     device->UpdateSize = AUDIO_SAMPLE_ALIGN(device->UpdateSize);
+ 
+-    self->portNumber = 0;
++    self->portNumber = -1;
+     self->frameSize = FrameSizeFromDevFmt(device->FmtChans, device->FmtType, device->AmbiOrder);
+     self->Frequency = device->Frequency;
+     self->FmtChans = device->FmtChans;
+@@ -101,15 +101,15 @@ static void ALCvitaPlayback_Construct(ALCvitaPlayback *self, ALCdevice *device)
+ 
+ static void ALCvitaPlayback_Destruct(ALCvitaPlayback *self)
+ {
+-    if (self->portNumber)
++    if (self->portNumber >= 0)
+     {
+         sceAudioOutReleasePort(self->portNumber);
+-        self->portNumber = 0;
++        self->portNumber = -1;
+     }
+ 
+     if (self->waveBuffer)
+     {
+-        free(self->waveBuffer);
++        al_free(self->waveBuffer);
+         self->waveBuffer = NULL;
+     }
+ 
+@@ -165,7 +165,13 @@ static ALCenum ALCvitaPlayback_open(ALCvitaPlayback *self, const ALCchar *name)
+     self->FmtType = device->FmtType;
+     self->UpdateSize = device->UpdateSize;
+ 
+-    self->waveBuffer = calloc(device->UpdateSize * self->frameSize, 1);
++    self->waveBuffer = al_calloc(16, device->UpdateSize * self->frameSize);
++    if (!self->waveBuffer)
++    {
++        sceAudioOutReleasePort(self->portNumber);
++        self->portNumber = -1;
++        return ALC_OUT_OF_MEMORY;
++    }
+ 
+     alstr_copy_cstr(&device->DeviceName, name ? name : playbackDeviceName);
+ 
+@@ -181,26 +187,26 @@ static ALCboolean ALCvitaPlayback_reset(ALCvitaPlayback *self)
+ 
+     device->UpdateSize = AUDIO_SAMPLE_ALIGN(device->UpdateSize);
+ 
+-    sceAudioOutSetConfig(
+-        self->portNumber,
+-        device->UpdateSize,
+-        device->Frequency,
+-        device->FmtChans == DevFmtStereo ? SCE_AUDIO_OUT_MODE_STEREO : SCE_AUDIO_OUT_MODE_MONO
+-    );
++    ALsizei frameSize = FrameSizeFromDevFmt(device->FmtChans, device->FmtType, device->AmbiOrder);
++    void *waveBuffer = al_calloc(16, device->UpdateSize * frameSize);
++    if (!waveBuffer)
++        return ALC_FALSE;
+ 
+-    self->frameSize = FrameSizeFromDevFmt(device->FmtChans, device->FmtType, device->AmbiOrder);
++    if (sceAudioOutSetConfig(self->portNumber, device->UpdateSize, device->Frequency,
++        device->FmtChans == DevFmtStereo ? SCE_AUDIO_OUT_MODE_STEREO : SCE_AUDIO_OUT_MODE_MONO) < 0)
++    {
++        al_free(waveBuffer);
++        return ALC_FALSE;
++    }
++
++    al_free(self->waveBuffer);
++    self->waveBuffer = waveBuffer;
++    self->frameSize = frameSize;
+     self->Frequency = device->Frequency;
+     self->FmtChans = device->FmtChans;
+     self->FmtType = device->FmtType;
+     self->UpdateSize = device->UpdateSize;
+ 
+-    if (self->waveBuffer)
+-    {
+-        free(self->waveBuffer);
+-    }
+-
+-    self->waveBuffer = calloc(device->UpdateSize * self->frameSize, 1);
+-
+     SetDefaultWFXChannelOrder(device);
+ 
+     return ALC_TRUE;
+@@ -235,11 +241,17 @@ static ALCboolean ALCvitaPlayback_start(ALCvitaPlayback *self)
+                            priority, stack_size, 0, affinity, NULL);
+ 
+     if (self->thread < 0)
++    {
++        ATOMIC_STORE(&self->killNow, AL_TRUE, almemory_order_release);
+         return ALC_FALSE;
++    }
+ 
+-    int ret = sceKernelStartThread(self->thread, 4, &self);
+-    if (ret < 0)
++    if (sceKernelStartThread(self->thread, sizeof(self), &self) < 0)
++    {
++        sceKernelDeleteThread(self->thread);
++        ATOMIC_STORE(&self->killNow, AL_TRUE, almemory_order_release);
+         return ALC_FALSE;
++    }
+ 
+     return ALC_TRUE;
+ }
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6c46779..8aedcc9 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1470,6 +1470,12 @@ TARGET_COMPILE_DEFINITIONS(${IMPL_TARGET}
+ TARGET_INCLUDE_DIRECTORIES(${IMPL_TARGET}
+     PRIVATE "${OpenAL_SOURCE_DIR}/OpenAL32/Include" "${OpenAL_SOURCE_DIR}/Alc" ${INC_PATHS})
+ TARGET_COMPILE_OPTIONS(${IMPL_TARGET} PRIVATE ${C_FLAGS})
++IF(VITA AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
++    # Keep explicit NEON kernels, but avoid compiler-generated aligned SIMD
++    # access in the Vita backend and OpenAL's scalar mixer and API paths.
++    TARGET_COMPILE_OPTIONS(${IMPL_TARGET} PRIVATE
++        -fno-tree-loop-vectorize -fno-tree-slp-vectorize)
++ENDIF()
+ TARGET_LINK_LIBRARIES(${IMPL_TARGET}
+     PRIVATE ${LINKER_FLAGS} ${COMMON_LIB} ${EXTRA_LIBS} ${MATH_LIB})
+ IF(TARGET build_version)
+diff --git a/common/almalloc.c b/common/almalloc.c
+index 0d982ca..70c2162 100644
+--- a/common/almalloc.c
++++ b/common/almalloc.c
+@@ -24,9 +24,16 @@
+ #endif
+ 
+ 
++#ifdef __vita__
++/* OpenAL's Vita build frees through VitaGL and can use all of its pools. */
++extern void *vglMemalign(unsigned int alignment, unsigned int size);
++#endif
++
+ void *al_malloc(size_t alignment, size_t size)
+ {
+-#if defined(HAVE_ALIGNED_ALLOC)
++#if defined(__vita__)
++    return vglMemalign(alignment, size);
++#elif defined(HAVE_ALIGNED_ALLOC)
+     size = (size+(alignment-1))&~(alignment-1);
+     return aligned_alloc(alignment, size);
+ #elif defined(HAVE_POSIX_MEMALIGN)
+@@ -57,7 +64,7 @@ void *al_calloc(size_t alignment, size_t size)
+ 
+ void al_free(void *ptr)
+ {
+-#if defined(HAVE_ALIGNED_ALLOC) || defined(HAVE_POSIX_MEMALIGN)
++#if defined(__vita__) || defined(HAVE_ALIGNED_ALLOC) || defined(HAVE_POSIX_MEMALIGN)
+     free(ptr);
+ #elif defined(HAVE__ALIGNED_MALLOC)
+     _aligned_free(ptr);
+@@ -102,7 +109,7 @@ size_t al_get_page_size(void)
+ 
+ int al_is_sane_alignment_allocator(void)
+ {
+-#if defined(HAVE_ALIGNED_ALLOC) || defined(HAVE_POSIX_MEMALIGN) || defined(HAVE__ALIGNED_MALLOC)
++#if defined(__vita__) || defined(HAVE_ALIGNED_ALLOC) || defined(HAVE_POSIX_MEMALIGN) || defined(HAVE__ALIGNED_MALLOC)
+     return 1;
+ #else
+     return 0;

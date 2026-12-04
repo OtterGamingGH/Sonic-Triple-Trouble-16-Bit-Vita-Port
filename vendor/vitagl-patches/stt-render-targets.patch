@@ -1,0 +1,614 @@
+--- a/source/buffers.c
++++ b/source/buffers.c
+@@ -183,7 +183,8 @@
+ 	case GL_QUERY_RESULT:
+ 		if (q->sync > *query_fence.address) {
+ 			dirty_query = GL_TRUE;
+-			scene_reset();
++			if (!scene_reset())
++				return;
+ 			sceGxmNotificationWait(&query_fence);
+ 		}
+ 		*params = queries_buffer[q->id] + queries_buffer[q->id + MAX_QUERIES_NUM] + queries_buffer[q->id + MAX_QUERIES_NUM * 2] + queries_buffer[q->id + MAX_QUERIES_NUM * 3];
+@@ -219,7 +220,8 @@
+ 	case GL_QUERY_RESULT:
+ 		if (q->sync > *query_fence.address) {
+ 			dirty_query = GL_TRUE;
+-			scene_reset();
++			if (!scene_reset())
++				return;
+ 			sceGxmNotificationWait(&query_fence);
+ 		}
+ 		*params = queries_buffer[q->id] + queries_buffer[q->id + MAX_QUERIES_NUM] + queries_buffer[q->id + MAX_QUERIES_NUM * 2] + queries_buffer[q->id + MAX_QUERIES_NUM * 3];
+--- a/source/draw.c
++++ b/source/draw.c
+@@ -176,7 +176,8 @@
+ #endif
+ 	SceGxmPrimitiveType gxm_p;
+ 	gl_primitive_to_gxm(mode, gxm_p, count);
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 	GLboolean is_draw_legal = GL_TRUE;
+ 
+ 	if (cur_program != 0) {
+@@ -233,7 +234,8 @@
+ 	}
+ #endif
+ 
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 	
+ 	GLint lowest = 0x7FFFFFFF;
+ 	GLsizei highest = 0, highest_count = 0;
+@@ -301,7 +303,8 @@
+ #endif
+ 	SceGxmPrimitiveType gxm_p;
+ 	gl_primitive_to_gxm(mode, gxm_p, count);
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 	GLboolean is_draw_legal = _glDrawArrays_CustomShadersIMPL(first, count, GL_TRUE);
+ 
+ #ifndef SKIP_ERROR_HANDLING
+@@ -361,7 +364,8 @@
+ 
+ 	SceGxmPrimitiveType gxm_p;
+ 	gl_primitive_to_gxm(mode, gxm_p, count);
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 	GLboolean is_draw_legal = GL_TRUE;
+ 
+ 	vbo *gpu_buf = (vbo *)cur_vao->index_array_unit;
+@@ -433,7 +437,8 @@
+ 
+ 	SceGxmPrimitiveType gxm_p;
+ 	gl_primitive_to_gxm(mode, gxm_p, count);
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 	GLboolean is_draw_legal = GL_TRUE;
+ 
+ 	vbo *gpu_buf = (vbo *)cur_vao->index_array_unit;
+@@ -481,7 +486,8 @@
+ 
+ 	SceGxmPrimitiveType gxm_p;
+ 	gl_primitive_to_gxm(mode, gxm_p, count);
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 	GLboolean is_draw_legal = GL_TRUE;
+ 
+ 	vbo *gpu_buf = (vbo *)cur_vao->index_array_unit;
+@@ -527,7 +533,8 @@
+ 
+ 	SceGxmPrimitiveType gxm_p;
+ 	gl_primitive_to_gxm(mode, gxm_p, count);
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 	GLboolean is_draw_legal = GL_TRUE;
+ 
+ 	vbo *gpu_buf = (vbo *)cur_vao->index_array_unit;
+@@ -575,7 +582,8 @@
+ 
+ 	SceGxmPrimitiveType gxm_p;
+ 	gl_primitive_to_gxm(mode, gxm_p, count);
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 
+ 	vbo *gpu_buf = (vbo *)cur_vao->index_array_unit;
+ 	uint16_t *src = gpu_buf ? (uint16_t *)((uint8_t *)gpu_buf->ptr + (uint32_t)gl_indices) : (uint16_t *)gl_indices;
+@@ -612,7 +620,8 @@
+ 
+ 	SceGxmPrimitiveType gxm_p;
+ 	gl_primitive_to_gxm(mode, gxm_p, count);
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 
+ 	texture_unit *tex_unit = &texture_units[0];
+ 	if (cur_program != 0) {
+--- a/source/ffp.c
++++ b/source/ffp.c
+@@ -825,9 +825,9 @@
+ 	if (ffp_dirty_vert) {
+ 		char fname[256];
+ #ifdef HAVE_HIGH_FFP_TEXUNITS
+-		sprintf(fname, "ux0:data/shader_cache/v%d/v/%016llX-%d.gxp", FFP_SHADER_CACHE_MAGIC, vert_shader_mask, WVP_ON_GPU);
++		sprintf(fname, "ux0:data/stt/gl_cache/v%d/v/%016llX-%d.gxp", FFP_SHADER_CACHE_MAGIC, vert_shader_mask, WVP_ON_GPU);
+ #else
+-		sprintf(fname, "ux0:data/shader_cache/v%d/v/%08X-%d.gxp", FFP_SHADER_CACHE_MAGIC, vert_shader_mask, WVP_ON_GPU);
++		sprintf(fname, "ux0:data/stt/gl_cache/v%d/v/%08X-%d.gxp", FFP_SHADER_CACHE_MAGIC, vert_shader_mask, WVP_ON_GPU);
+ #endif
+ 		SceUID f = sceIoOpen(fname, SCE_O_RDONLY, 0777);
+ 		if (f >= 0) {
+@@ -1047,15 +1047,15 @@
+ 		char fname[256];
+ #ifndef DISABLE_TEXTURE_COMBINER
+ #ifdef HAVE_HIGH_FFP_TEXUNITS
+-		sprintf(fname, "ux0:data/shader_cache/v%d/f/%016llX-%016llX-%08X.gxp", FFP_SHADER_CACHE_MAGIC, frag_shader_mask, cmb_mask.raw_high, cmb_mask.raw_low);
++		sprintf(fname, "ux0:data/stt/gl_cache/v%d/f/%016llX-%016llX-%08X.gxp", FFP_SHADER_CACHE_MAGIC, frag_shader_mask, cmb_mask.raw_high, cmb_mask.raw_low);
+ #else
+-		sprintf(fname, "ux0:data/shader_cache/v%d/f/%08X-%016llX.gxp", FFP_SHADER_CACHE_MAGIC, frag_shader_mask, cmb_mask.raw);
++		sprintf(fname, "ux0:data/stt/gl_cache/v%d/f/%08X-%016llX.gxp", FFP_SHADER_CACHE_MAGIC, frag_shader_mask, cmb_mask.raw);
+ #endif
+ #else
+ #ifdef HAVE_HIGH_FFP_TEXUNITS
+-		sprintf(fname, "ux0:data/shader_cache/v%d/f/%016llX-0000000000000000.gxp", FFP_SHADER_CACHE_MAGIC, frag_shader_mask);
++		sprintf(fname, "ux0:data/stt/gl_cache/v%d/f/%016llX-0000000000000000.gxp", FFP_SHADER_CACHE_MAGIC, frag_shader_mask);
+ #else
+-		sprintf(fname, "ux0:data/shader_cache/v%d/f/%08X-0000000000000000.gxp", FFP_SHADER_CACHE_MAGIC, frag_shader_mask);
++		sprintf(fname, "ux0:data/stt/gl_cache/v%d/f/%08X-0000000000000000.gxp", FFP_SHADER_CACHE_MAGIC, frag_shader_mask);
+ #endif
+ #endif
+ 		SceUID f = sceIoOpen(fname, SCE_O_RDONLY, 0777);
+@@ -2756,7 +2756,8 @@
+ #endif
+ 
+ 	// Performing a scene reset if necessary
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 
+ 	// Tracking desired primitive
+ 	ffp_mode = mode;
+--- a/source/framebuffers.c
++++ b/source/framebuffers.c
+@@ -26,6 +26,15 @@
+ static framebuffer framebuffers[BUFFERS_NUM]; // Framebuffers array
+ static renderbuffer renderbuffers[BUFFERS_NUM]; // Renderbuffers array
+ 
++#ifdef HAVE_SHARED_RENDERTARGETS
++void detach_shared_render_target(render_target *target) {
++	for (int i = 0; i < BUFFERS_NUM; i++) {
++		if (framebuffers[i].target == (SceGxmRenderTarget *)target)
++			framebuffers[i].target = NULL;
++	}
++}
++#endif
++
+ static GLenum display_read_mode = GL_BACK;
+ framebuffer *active_read_fb = NULL; // Current readback framebuffer in use
+ framebuffer *active_write_fb = NULL; // Current write framebuffer in use
+@@ -793,7 +802,8 @@
+ 	// If the current active framebuffer is the same of the source one for the read, we force a scene reset so that in-flight draws are executed
+ 	if (in_use_framebuffer == active_read_fb) {
+ 		dirty_framebuffer = GL_TRUE;
+-		scene_reset();
++		if (!scene_reset())
++			return;
+ 		sceGxmFinish(gxm_context);
+ 	}
+ #endif
+@@ -936,7 +946,10 @@
+ 		SET_GL_ERROR_WITH_VALUE(GL_INVALID_OPERATION, mask)
+ 	}
+ 
+-	scene_reset();
++	if (!scene_reset()) {
++		active_write_fb = real_write_fb;
++		return;
++	}
+ 
+ 	// Invalidating viewport and culling
+ 	invalidate_viewport();
+--- a/source/gxm.c
++++ b/source/gxm.c
+@@ -67,6 +67,8 @@
+ static GLboolean needs_end_scene = GL_FALSE; // Flag for gxm end scene requirement at scene reset
+ static GLboolean needs_scene_reset = GL_TRUE; // Flag for when a scene reset is required
+ static GLboolean scene_not_flushed = GL_FALSE; // Flag for when a scene had been forcibly flushed as last operation
++static GLboolean display_scene_reported = GL_FALSE;
++static GLboolean display_queue_reported = GL_FALSE;
+ GLboolean is_gxm_state_safe = GL_TRUE;
+ 
+ SceGxmContext *gxm_context; // sceGxm context instance
+@@ -167,72 +169,83 @@
+ 	return sceGxmCreateRenderTarget(&renderTargetParams, rt);
+ }
+ 
++// The standalone loader records graphics errors alongside the runner log.
++extern int debugPrintf(char *text, ...) __attribute__((weak));
++
+ #ifdef HAVE_SHARED_RENDERTARGETS
+-#define MAX_RENDER_TARGETS_NUM 47 // Maximum amount of dedicated render targets usable for fbos
+-#define MAX_SHARED_RT_SIZE 256 // Maximum  width value in pixels for shared rendertargets usage
+-render_target rt_list[MAX_RENDER_TARGETS_NUM];
+-
+-render_target *get_free_render_target(int w, int h, SceGxmMultisampleMode samples) {
+-	int i;
+-	for (i = 0; i < MAX_RENDER_TARGETS_NUM; i++) {
+-		if (rt_list[i].rt != NULL) {
++#define MAX_RENDER_TARGETS_NUM 47
++#define MAX_SHARED_RT_SIZE 256
++static render_target rt_list[MAX_RENDER_TARGETS_NUM];
++static uint32_t rt_use_serial;
++static GLboolean rt_recycle_reported;
++
++static render_target *get_free_render_target(int w, int h, SceGxmMultisampleMode samples, int *error) {
++	render_target *slot = NULL;
++	render_target *oldest = NULL;
++	for (int i = 0; i < MAX_RENDER_TARGETS_NUM; i++) {
++		render_target *candidate = &rt_list[i];
++		if (!candidate->rt) {
++			if (!slot)
++				slot = candidate;
++			continue;
++		}
++		if (candidate->w == w && candidate->h == h &&
+ #ifdef HAVE_ACCURATE_MSAA
+-			if (w == rt_list[i].w && h == rt_list[i].h && rt_list[i].ref_count < rt_list[i].max_refs && samples == rt_list[i].msaa_mode) {
+-#else
+-			if (w == rt_list[i].w && h == rt_list[i].h && rt_list[i].ref_count < rt_list[i].max_refs) {
+-#endif
+-				rt_list[i].ref_count++;
+-				return &rt_list[i];
+-			}
+-		} else {
+-			rt_list[i].max_refs = w > MAX_SHARED_RT_SIZE ? 1 : MAX_SCENES_PER_FRAME;
+-			int r = setup_render_target(&rt_list[i].rt, w, h, rt_list[i].max_refs, samples);
+-#ifdef LOG_ERRORS
+-			if (r) {
+-				vgl_log("%s:%d Failed to create a shared rendertarget of size %dx%d (%s).\n", __FILE__, __LINE__, w, h, get_gxm_error_literal(r));
+-			}
+-#endif
+-			rt_list[i].w = w;
++			candidate->msaa_mode == samples &&
++#endif
++			candidate->ref_count < candidate->max_refs) {
++			candidate->ref_count++;
++			return candidate;
++		}
++		if (!oldest || rt_use_serial - candidate->last_use >
++			rt_use_serial - oldest->last_use)
++			oldest = candidate;
++	}
++
++	if (!slot) {
++		// Color and depth attachments belong to the framebuffer. Only GXM's
++		// scene bookkeeping is recycled, after all references finish on the GPU.
++		sceGxmFinish(gxm_context);
++		int result = sceGxmDestroyRenderTarget(oldest->rt);
++		if (result) {
++			*error = result;
++			return NULL;
++		}
++		detach_shared_render_target(oldest);
++		if (debugPrintf && !rt_recycle_reported)
++			debugPrintf("GXM render target pool full: recycled %dx%d for %dx%d\n",
++				oldest->w, oldest->h, w, h);
++		rt_recycle_reported = GL_TRUE;
++		oldest->rt = NULL;
++		oldest->ref_count = 0;
++		slot = oldest;
++	}
++
++	int max_refs = w > MAX_SHARED_RT_SIZE ? 1 : MAX_SCENES_PER_FRAME;
++	SceGxmRenderTarget *target = NULL;
++	int result = setup_render_target(&target, w, h, max_refs, samples);
++	if (result) {
++		// Deleted framebuffers may still have targets in the deferred GC queue.
++		sceGxmFinish(gxm_context);
++		drain_garbage_collector();
++		target = NULL;
++		result = setup_render_target(&target, w, h, max_refs, samples);
++	}
++	if (result || !target) {
++		*error = result;
++		return NULL;
++	}
++
++	slot->rt = target;
++	slot->w = w;
++	slot->h = h;
++	slot->max_refs = max_refs;
++	slot->ref_count = 1;
++	slot->last_use = rt_use_serial;
+ #ifdef HAVE_ACCURATE_MSAA
+-			rt_list[i].msaa_mode = samples;
+-#endif
+-			rt_list[i].h = h;
+-			rt_list[i].ref_count = 1;
+-			return &rt_list[i];
+-		}
+-	}
+-#ifdef RECYCLE_RENDERTARGETS
+-	vgl_log("%s:%d Out of rendertargets handles: Recycling an old rendertarget.\n", __FILE__, __LINE__);
+-	uint32_t oldest_framecount = 0xFFFFFFFF;
+-	render_target *r = NULL;
+-	for (i = 0; i < MAX_RENDER_TARGETS_NUM; i++) {
+-		if (rt_list[i].last_frame < oldest_framecount) {
+-			oldest_framecount = rt_list[i].last_frame;
+-			r = &rt_list[i];
+-		}
+-	}
+-	sceGxmFinish(gxm_context);
+-	sceGxmDestroyRenderTarget(r->rt);
+-	r->max_refs = w > MAX_SHARED_RT_SIZE ? 1 : MAX_SCENES_PER_FRAME;
+-	int res = setup_render_target(&r->rt, w, h, r->max_refs, samples);
+-#ifdef LOG_ERRORS
+-	if (res) {
+-		vgl_log("%s:%d Failed to create a shared rendertarget of size %dx%d (%s).\n", __FILE__, __LINE__, w, h, get_gxm_error_literal(res));
+-	}
+-#endif
+-	r->w = w;
+-#ifdef HAVE_ACCURATE_MSAA
+-	r->msaa_mode = samples;
+-#endif
+-	r->h = h;
+-	r->ref_count = 1;
+-	return r;
+-#else
+-#ifdef LOG_ERRORS
+-	vgl_log("%s:%d Failed to create a shared rendertarget of size %dx%d (Out of rendertargets handles).\n", __FILE__, __LINE__, w, h);
+-#endif
+-	return NULL;
+-#endif
++	slot->msaa_mode = samples;
++#endif
++	return slot;
+ }
+ 
+ void __mark_rt_as_dirty(render_target *rt) {
+@@ -618,9 +631,23 @@
+ 	}
+ }
+ 
+-void scene_reset(void) {
+-	scene_not_flushed = GL_TRUE;
+-	
++static GLboolean scene_start_failed(GLenum error, int result) {
++	static uint64_t last_report;
++	uint64_t now = sceKernelGetProcessTimeWide();
++	if (debugPrintf && (!last_report || now - last_report >= 1000000)) {
++		debugPrintf("GXM scene skipped: %dx%d GL=0x%04X GXM=0x%08X\n",
++			active_write_fb ? active_write_fb->width : DISPLAY_WIDTH,
++			active_write_fb ? active_write_fb->height : DISPLAY_HEIGHT, error, result);
++		last_report = now;
++	}
++	needs_end_scene = GL_FALSE;
++	needs_scene_reset = GL_TRUE;
++	scene_not_flushed = GL_FALSE;
++	vgl_error = error;
++	return GL_FALSE;
++}
++
++GLboolean scene_reset(void) {
+ 	if (in_use_framebuffer != active_write_fb || needs_scene_reset || dirty_framebuffer || dirty_query) {
+ 		dirty_framebuffer = GL_FALSE;
+ 		dirty_query = GL_FALSE;
+@@ -631,6 +658,7 @@
+ 		// Ending drawing scene
+ 		if (needs_end_scene) {
+ 			scene_end();
++			needs_end_scene = GL_FALSE;
+ 		} else {
+ 			if (legacy_pool_size) {
+ 				legacy_pool = (float *)gpu_alloc_mapped_temp(legacy_pool_size);
+@@ -639,7 +667,6 @@
+ 				legacy_pool_end = (float *)((uint8_t *)legacy_pool + legacy_pool_size);
+ #endif
+ 			}
+-			needs_end_scene = GL_TRUE;
+ 		}
+ 
+ #ifndef SKIP_SPLASHSCREEN	
+@@ -657,6 +684,7 @@
+ #ifdef HAVE_ACCURATE_MSAA
+ 		refresh_builtin_programs(VGL_ACTIVE_MSAA_MODE);
+ #endif
++		int result = 0;
+ 		// Starting drawing scene
+ 		is_rendering_display = !active_write_fb;
+ 		if (is_rendering_display) { // Default framebuffer is used
+@@ -665,17 +693,16 @@
+ 				shared_fb_info.vsync = vsync_interval;
+ 				gxm_back_buffer_index = (shared_fb_info.index + 1) % 2;
+ 			}
+-			int r = sceGxmBeginScene(gxm_context, 0, gxm_render_target,
++			result = sceGxmBeginScene(gxm_context, 0, gxm_render_target,
+ 				NULL, NULL,
+ 				gxm_sync_objects[gxm_back_buffer_index],
+ 				&gxm_color_surfaces[gxm_back_buffer_index],
+ 				&gxm_depth_stencil_surface);
+-#ifdef LOG_ERRORS
+-			if (r) {
+-				vgl_log("%s:%d Scene reset failed due to sceGxmBeginScene erroring (%s) on display.\n", __FILE__, __LINE__, get_gxm_error_literal(r));
+-			}
+-#endif
++			if (result && system_app_mode)
++				sceSharedFbEnd(shared_fb);
+ 		} else {
++			if (!active_write_fb->tex)
++				return scene_start_failed(GL_INVALID_OPERATION, 0);
+ #ifdef HAVE_TEX_CACHE
+ 			is_gxm_state_safe = GL_FALSE;
+ 			restore_tex_cache(active_write_fb->tex);
+@@ -684,6 +711,9 @@
+ #ifndef TEXTURES_SPEEDHACK
+ 			active_write_fb->tex->last_frame = vgl_framecount;
+ #endif	
++			if (!active_write_fb->tex->data)
++				return scene_start_failed(GL_OUT_OF_MEMORY, 0);
++
+ 			// Double check that colorsurface and target texture are synced
+ 			if (sceGxmColorSurfaceGetData(&active_write_fb->colorbuffer) != active_write_fb->tex->data) {
+ 				_glFramebufferTexture2D(active_write_fb, GL_COLOR_ATTACHMENT0, active_write_fb->tex, 1);
+@@ -698,46 +728,38 @@
+ 				active_write_fb->depthbuffer_state |= DEPTHBUFFER_READY;
+ 			}
+ 
+-			// If a rendertarget is not bound to the in use framebuffer, we get one for it
++
+ 			if (!active_write_fb->target) {
+ #ifdef HAVE_SHARED_RENDERTARGETS
+-				active_write_fb->target = (SceGxmRenderTarget *)get_free_render_target(active_write_fb->width, active_write_fb->height, VGL_FRAMEBUFFER_MSAA(active_write_fb));
++				active_write_fb->target = (SceGxmRenderTarget *)get_free_render_target(
++					active_write_fb->width, active_write_fb->height,
++					VGL_FRAMEBUFFER_MSAA(active_write_fb), &result);
+ #else
+-				int r = setup_render_target(&active_write_fb->target, active_write_fb->width, active_write_fb->height, gxm_fbo_rt_size, VGL_FRAMEBUFFER_MSAA(active_write_fb));
+-#ifdef LOG_ERRORS
+-				if (r) {
+-					vgl_log("%s:%d Failed to create a rendertarget of size %dx%d for framebuffer 0x%08X (%s).\n", __FILE__, __LINE__, active_write_fb->width, active_write_fb->height, active_write_fb, get_gxm_error_literal(r));
+-				}
+-#endif
++				result = setup_render_target(&active_write_fb->target, active_write_fb->width,
++					active_write_fb->height, gxm_fbo_rt_size, VGL_FRAMEBUFFER_MSAA(active_write_fb));
++				if (result)
++					return scene_start_failed(GL_OUT_OF_MEMORY, result);
+ #endif
+ 			}
+-#ifdef RECYCLE_RENDERTARGETS
+-			else {
+-				render_target *fbo_rt = (render_target *)active_write_fb->target;
+-#ifdef HAVE_ACCURATE_MSAA
+-				if (active_write_fb->width != fbo_rt->w || active_write_fb->height != fbo_rt->h || active_write_fb->msaa_mode != fbo_rt->msaa_mode) {
+-#else
+-				if (active_write_fb->width != fbo_rt->w || active_write_fb->height != fbo_rt->h) {
+-#endif
+-					vgl_log("%s:%d Attempting to use a recycled rendertarget. Re-allocating it.\n", __FILE__, __LINE__);
+-					active_write_fb->target = (SceGxmRenderTarget *)get_free_render_target(active_write_fb->width, active_write_fb->height, VGL_FRAMEBUFFER_MSAA(active_write_fb));
+-				}
+-			}
+-#endif
++			if (!active_write_fb->target)
++				return scene_start_failed(GL_OUT_OF_MEMORY, result);
++
+ #ifdef HAVE_SHARED_RENDERTARGETS
+ 			render_target *fbo_rt = (render_target *)active_write_fb->target;
+-#ifdef RECYCLE_RENDERTARGETS
+-			fbo_rt->last_frame = vgl_framecount;
+-#endif
+-			int r = sceGxmBeginScene(gxm_context, 0, fbo_rt->rt, NULL, NULL, NULL, &active_write_fb->colorbuffer, &active_write_fb->depthbuffer);
++			fbo_rt->last_use = ++rt_use_serial;
++			SceGxmRenderTarget *target = fbo_rt->rt;
+ #else
+-			int r = sceGxmBeginScene(gxm_context, 0, active_write_fb->target, NULL, NULL, NULL, &active_write_fb->colorbuffer, &active_write_fb->depthbuffer);
+-#endif	
+-#ifdef LOG_ERRORS
+-			if (r) {
+-				vgl_log("%s:%d Scene reset failed due to sceGxmBeginScene erroring (%s) on framebuffer 0x%08X.\n", __FILE__, __LINE__, get_gxm_error_literal(r), active_write_fb);
+-			}
+-#endif
++			SceGxmRenderTarget *target = active_write_fb->target;
++#endif
++			result = sceGxmBeginScene(gxm_context, 0, target, NULL, NULL, NULL,
++				&active_write_fb->colorbuffer, &active_write_fb->depthbuffer);
++		}
++		if (result)
++			return scene_start_failed(GL_INVALID_OPERATION, result);
++		needs_end_scene = GL_TRUE;
++		if (debugPrintf && is_rendering_display && !display_scene_reported) {
++			debugPrintf("GXM opened first display scene: %dx%d\n", DISPLAY_WIDTH, DISPLAY_HEIGHT);
++			display_scene_reported = GL_TRUE;
+ 		}
+ 
+ 		// Setting back current viewport if enabled cause sceGxm will reset it at sceGxmEndScene call
+@@ -770,6 +792,8 @@
+ 	if (dirty_scissor_state) {
+ 		update_scissor_test();
+ 	}
++	scene_not_flushed = GL_TRUE;
++	return GL_TRUE;
+ }
+ 
+ /*
+@@ -1002,15 +1026,26 @@
+ #ifdef HAVE_PROFILING
+ 		tick = sceKernelGetProcessTimeLow();
+ #endif
+-		sceGxmDisplayQueueAddEntry(gxm_sync_objects[gxm_front_buffer_index], gxm_sync_objects[gxm_back_buffer_index], &queue_cb_data);
++		int result = sceGxmDisplayQueueAddEntry(gxm_sync_objects[gxm_front_buffer_index], gxm_sync_objects[gxm_back_buffer_index], &queue_cb_data);
+ #ifdef HAVE_PROFILING
+ 		gpu_stall_cnt += sceKernelGetProcessTimeLow() - tick;
+ #endif
+ #ifdef HAVE_CPU_TRACER
+ 		sceRazorCpuSync();
+ #endif
+-		gxm_front_buffer_index = gxm_back_buffer_index;
+-		gxm_back_buffer_index = (gxm_back_buffer_index + 1) % gxm_display_buffer_count;
++		if (!result) {
++			gxm_front_buffer_index = gxm_back_buffer_index;
++			gxm_back_buffer_index = (gxm_back_buffer_index + 1) % gxm_display_buffer_count;
++			if (debugPrintf && !display_queue_reported) {
++				debugPrintf("GXM queued first frame for display\n");
++				display_queue_reported = GL_TRUE;
++			}
++		} else if (debugPrintf) {
++			static int last_display_error;
++			if (result != last_display_error)
++				debugPrintf("GXM display queue failed (0x%08X)\n", result);
++			last_display_error = result;
++		}
+ 	}
+ 	needs_scene_reset = GL_TRUE;
+ 	
+--- a/source/misc.c
++++ b/source/misc.c
+@@ -664,7 +664,8 @@
+ 		SET_GL_ERROR(GL_INVALID_VALUE);
+ 	}
+ #endif
+-	scene_reset();
++	if (!scene_reset())
++		return;
+ 
+ 	// Invalidating viewport and culling
+ 	invalidate_viewport();
+--- a/source/shared.h
++++ b/source/shared.h
+@@ -1238,7 +1238,10 @@
+ void init_display_color_surfaces(GLboolean is_swap); // Creates color surfaces for the display
+ void init_display_depth_stencil_surfaces(void); // Creates depth and stencil surfaces for the display
+ void start_shader_patcher(void); // Creates a shader patcher instance
+-void scene_reset(void); // Resets drawing scene if required
++GLboolean scene_reset(void); // Returns false if no drawing scene is available
++#ifdef HAVE_SHARED_RENDERTARGETS
++void detach_shared_render_target(render_target *target);
++#endif
+ GLboolean start_shader_compiler(void); // Starts a shader compiler instance
+ 
+ /* framebuffers.c */
+--- a/source/utils/mem_utils.h
++++ b/source/utils/mem_utils.h
+@@ -70,9 +70,7 @@
+ #ifdef HAVE_ACCURATE_MSAA
+ 	SceGxmMultisampleMode msaa_mode;
+ #endif
+-#ifdef RECYCLE_RENDERTARGETS
+-	uint32_t last_frame;
+-#endif
++	uint32_t last_use;
+ } render_target;
+ void __mark_rt_as_dirty(render_target *rt);
+ #ifdef DEBUG_GC
+--- a/source/vgl.c
++++ b/source/vgl.c
+@@ -218,17 +218,17 @@
+ 	sprintf(vgl_file_cache_path, "ux0:data/vgl_cache/%s", titleid);
+ 	sceIoMkdir(vgl_file_cache_path, 0777);
+ #endif
+-	sceIoMkdir("ux0:data/shader_cache", 0777);
++	sceIoMkdir("ux0:data/stt/gl_cache", 0777);
+ 	char fname[256];
+-	sprintf(fname, "ux0:data/shader_cache/v%d", FFP_SHADER_CACHE_MAGIC);
++	sprintf(fname, "ux0:data/stt/gl_cache/v%d", FFP_SHADER_CACHE_MAGIC);
+ 	sceIoMkdir(fname, 0777);
+-	sprintf(fname, "ux0:data/shader_cache/v%d/v", FFP_SHADER_CACHE_MAGIC);
++	sprintf(fname, "ux0:data/stt/gl_cache/v%d/v", FFP_SHADER_CACHE_MAGIC);
+ 	sceIoMkdir(fname, 0777);
+-	sprintf(fname, "ux0:data/shader_cache/v%d/f", FFP_SHADER_CACHE_MAGIC);
++	sprintf(fname, "ux0:data/stt/gl_cache/v%d/f", FFP_SHADER_CACHE_MAGIC);
+ 	sceIoMkdir(fname, 0777);
+ #ifdef HAVE_SHADER_CACHE
+ 	if (!shader_cache_root[0]) {
+-		sprintf(shader_cache_root, "ux0:data/shader_cache/%s", titleid);
++		sprintf(shader_cache_root, "ux0:data/stt/gl_cache/%s", titleid);
+ 	}
+ 	sceIoMkdir(shader_cache_root, 0777);
+ 	sprintf(vgl_shader_cache_path, "%s/v%d", shader_cache_root, SHADER_CACHE_MAGIC);

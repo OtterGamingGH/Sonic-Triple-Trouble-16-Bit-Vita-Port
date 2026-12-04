@@ -1,0 +1,40 @@
+--- a/source/vgl.c
++++ b/source/vgl.c
+@@ -35,21 +35,6 @@
+ size_t max_fcache_size = 0;
+ #endif
+ 
+-#ifdef HAVE_SOFTFP_ABI
+-__attribute__((naked)) void sceGxmSetViewport_sfp(SceGxmContext *context, float xOffset, float xScale, float yOffset, float yScale, float zOffset, float zScale) {
+-	asm volatile(
+-		"vmov s0, r1\n"
+-		"vmov s1, r2\n"
+-		"vmov s2, r3\n"
+-		"ldr r1, [sp]\n"
+-		"ldr r2, [sp, #4]\n"
+-		"ldr r3, [sp, #8]\n"
+-		"vmov s3, r1\n"
+-		"vmov s4, r2\n"
+-		"vmov s5, r3\n"
+-		"b sceGxmSetViewport\n");
+-}
+-#endif
+ 
+ // Precompiled clear shaders
+ #include "shaders/precompiled_clear_f.h"
+--- a/source/shared.h
++++ b/source/shared.h
+@@ -485,12 +485,8 @@
+ 
+ #define rebuild_frag_shader(x, y, z, w) patch_fragment_program(x, w, VGL_ACTIVE_MSAA_MODE, &blend_info.info, z, y) // Creates a new patched fragment program with proper blend settings
+ 
+-#ifdef HAVE_SOFTFP_ABI
+-extern __attribute__((naked)) void sceGxmSetViewport_sfp(SceGxmContext *context, float xOffset, float xScale, float yOffset, float yScale, float zOffset, float zScale);
+-#define vglSetViewport sceGxmSetViewport_sfp
+-#else
++// The pinned softfp SDK already marshals viewport arguments for GXM.
+ #define vglSetViewport sceGxmSetViewport
+-#endif
+ 
+ // Struct used for immediate mode vertices
+ typedef struct {

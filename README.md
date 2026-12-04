@@ -6,7 +6,13 @@ An unofficial PS Vita port of Noah N. Copeland’s *Sonic Triple Trouble 16-Bit*
 
 The maintainer confirmed that this build runs on physical Vita hardware. Vita3K displayed the title screen and the Great Turquoise Act 1 demo. Full-game progression, saves, and performance across stages still need testing. Frame rates can dip into the 20s on hardware, some palette effects are simplified, and audio track-position errors can occur.
 
-## Install
+## Install the release packages
+
+1. Download [STT16-v0.0.1.vpk](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/releases/download/v0.0.1/STT16-v0.0.1.vpk) and [STT16-v0.0.1-Data.zip](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/releases/download/v0.0.1/STT16-v0.0.1-Data.zip) from the release.
+2. Install the VPK in VitaShell and extract the ZIP into `ux0:data/`. Check that `ux0:data/stt/game/game.apk` and `ux0:data/stt/game/assets/atlases.bin` exist.
+3. Launch the **Sonic Triple Trouble 16-Bit** bubble. The port requires [kubridge](https://github.com/TheOfficialFloW/kubridge/releases) and `libshacccg.suprx` in `ur0:data/` or `ur0:data/external/`.
+
+## Build a local copy with the patcher
 
 1. Get the original **Android 1.2.8 32-bit** build of the fangame and extract its APK. [Original game on Game Jolt](https://gamejolt.com/games/sonictripletrouble16bit/322794)
 2. Download and unpack the source from [v0.0.1](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/releases/tag/v0.0.1). On a PC you’ll need Python 3.11 or newer, a C compiler, and FFmpeg with libvorbis.
@@ -20,7 +26,7 @@ The maintainer confirmed that this build runs on physical Vita hardware. Vita3K 
 4. Install `VitaFiles/STT16-v0.0.1.vpk` with VitaShell. Extract `VitaFiles/STT16-v0.0.1-Data.zip` into `ux0:data/`. Check that the APK ends up at `ux0:data/stt/game/game.apk` and the atlas at `ux0:data/stt/game/assets/atlases.bin`.
 5. Launch the **Sonic Triple Trouble 16-Bit** bubble. The Vita needs [kubridge](https://github.com/TheOfficialFloW/kubridge/releases) configured as a kernel plugin and `libshacccg.suprx` installed in `ur0:data/` or `ur0:data/external/`.
 
-The patcher checks the original APK by SHA-256 and prepares the VPK, LiveArea art and optimized game data on your PC. This repository distributes the port code, patcher and prebuilt loader. Supply your own copy of the APK. The game's title ID is **STTV00001**.
+The patcher checks the original APK by SHA-256 and prepares the VPK, LiveArea art and optimized game data on your PC. For the local patcher, supply your own copy of the APK. The game's title ID is **STTV00001**.
 
 ## Upgrading from a test build
 

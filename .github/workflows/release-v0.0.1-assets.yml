@@ -1,0 +1,62 @@
+name: Attach v0.0.1 install packages
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v0.0.1-assets.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release-v0.0.1-assets
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.0.1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install -r requirements.txt
+
+      - name: Fetch and verify the original 32-bit Android build
+        run: |
+          apk_url=$(curl --fail --silent --show-error --retry 3 \
+            -H 'Content-Type: application/json' \
+            -H 'Origin: https://gamejolt.com' \
+            -H 'Referer: https://gamejolt.com/games/sonictripletrouble16bit/322794/download/build/1482552' \
+            --data '{"forceDownload":true}' \
+            'https://gamejolt.com/site-api/web/discover/games/builds/get-download-url/1482552' | \
+            jq -er '.payload.url | select(startswith("https://download.gamejolt.net/"))')
+          curl --fail --silent --show-error --location --retry 3 "$apk_url" -o android-armv7.apk
+          echo 'e34117b98e5c7e26f05f1fed185c26847b503b15c2851a27a278bca3fb496df6  android-armv7.apk' | sha256sum --check
+          sha256sum --check docs/loader.sha256
+
+      - name: Generate and verify Vita packages
+        run: python patcher.py android-armv7.apk --output-dir VitaFiles
+
+      - name: Upload packages to the existing pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v0.0.1 VitaFiles/STT16-v0.0.1.vpk VitaFiles/STT16-v0.0.1-Data.zip
+          cp CHANGELOG.md release-notes.md
+          cat >> release-notes.md <<'INSTALL'
+
+          ### Install the ready-to-use Vita packages
+
+          1. Install **STT16-v0.0.1.vpk** in VitaShell.
+          2. Extract **STT16-v0.0.1-Data.zip** into `ux0:data/` so that `stt/game/game.apk` is inside that directory.
+          3. Start the Sonic bubble. The port requires kubridge and `libshacccg.suprx`.
+          INSTALL
+          gh release edit v0.0.1 --notes-file release-notes.md --prerelease

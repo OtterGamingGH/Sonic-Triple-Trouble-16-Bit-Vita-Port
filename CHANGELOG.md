@@ -2,13 +2,8 @@
 
 ## v0.0.1
 
-**VERY EXPERIMENTAL. The port is nowhere near complete.**
+**VERY experimental. This port is nowhere near complete.**
 
-- First public build based on the hardware-confirmed release candidate.
-- Standalone LiveArea bubble with external game data and an isolated save path.
-- Fixes the viewport argument conversion that caused black-screen rendering.
-- Uses 21 RGBA4444 pages and seven pre-swizzled BC3 pages by default.
-- Enlarges the transient vertex pool, enables triple buffering by default, and reads atlases in 512 KiB chunks.
-- Includes a PC patcher for Android 1.2.8 ARMv7 and optional frame timing diagnostics.
+First public PS Vita release of *Sonic Triple Trouble 16-Bit*. It includes a standalone LiveArea app and a separate game data download. A PC patcher is available for the Android 1.2.8 ARMv7 APK.
 
-The title and first-stage demo were checked in Vita3K. A physical Vita launch was confirmed by the maintainer. A consistent 40–60 FPS and a full playthrough remain unverified. Audio position errors and simplified palette effects remain.
+Frame rates can dip into the 20s on hardware. Some palette effects are simplified, audio track-position errors can occur, and full-game progression and saves still need testing.

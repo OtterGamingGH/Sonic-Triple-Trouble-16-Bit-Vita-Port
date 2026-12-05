@@ -7,3 +7,6 @@ build-loader/
 *.vpk
 yyl.log
 atlases.bin
+*.a
+*.o
+*.bin

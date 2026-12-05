@@ -15,7 +15,7 @@ from PIL import Image, ImageOps
 
 from livearea import extract_sprites, install_art
 from text_shaders import patch_shaders
-from runtime import PREFIX, RUNTIME
+from runtime import PREFIX, RUNTIME, build_runtime
 from media import (ATLAS_PATH, ATLAS_MAGIC, ATLAS_COUNT, ATLAS_ENTRY, BC3, MUSIC_PCM,
                    encode_atlas, encode_music, reduce_pcm)
 
@@ -213,6 +213,7 @@ def build(args, work):
     with args.apk.open('rb') as f:
         require(hashlib.file_digest(f, 'sha256').hexdigest() == APK_SHA, 'Unexpected APK')
     require(args.output.resolve() != args.data.resolve(), 'Specify distinct output files')
+    build_runtime()
     decoder = work / 'qoi.exe'
     subprocess.run([getattr(args, 'cc', 'cc'), '-O2', str(ROOT / 'qoi.c'), '-o', decoder], check=True)
     subprocess.run([args.mksfo, '-d', 'ATTRIBUTE2=12', '-s', 'TITLE_ID=STTV00001',

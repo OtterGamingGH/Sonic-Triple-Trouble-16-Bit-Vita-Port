@@ -19,6 +19,7 @@ add_executable(STTLoader
     loader/main.c loader/dialog.c loader/so_util.c loader/openal_patch.c
     loader/gamepad.c loader/ioapi.c loader/unzip.c loader/zip.c
     loader/ctype_patch.c loader/sbrk.c
+    stubs/kubridge_imports.S
     stubs/kuKernelMemProtect.S
 )
 target_include_directories(STTLoader PRIVATE stubs)
@@ -34,7 +35,6 @@ target_link_libraries(STTLoader PRIVATE
     -Wl,--start-group
     -Wl,--whole-archive pthread -Wl,--no-whole-archive
     OpenSLES sndfile FLAC vorbis vorbisfile vorbisenc ogg "${STT_OPENAL}" "${STT_VITAGL}" vitashark SceShaccCgExt mathneon z m stdc++
-    "${CMAKE_CURRENT_SOURCE_DIR}/stubs/libkubridge_stub.a"
     taihen_stub SceAppMgr_stub SceAppUtil_stub SceAudio_stub SceAudioIn_stub
     SceCtrl_stub SceCommonDialog_stub SceDisplay_stub SceKernelDmacMgr_stub
     SceFios2_stub SceGxm_stub SceNet_stub SceRegistryMgr_stub SceShaccCg_stub

@@ -17,7 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate release inputs
         run: |
-          sha256sum --check docs/loader.sha256
+          test -s vendor/yoyoloader/loader/main.c
+          test -s vendor/yoyoloader/stubs/kubridge_imports.S
           python -m py_compile build.py patcher.py verify.py
           test -s CHANGELOG.md
       - name: Publish very experimental pre-release

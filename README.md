@@ -1,45 +1,22 @@
 # Sonic Triple Trouble 16-Bit for PS Vita
 
-> **v0.0.1 · VERY EXPERIMENTAL. This port is nowhere near complete.**
+An unofficial PS Vita port of Noah N. Copeland’s *Sonic Triple Trouble 16-Bit*. Launch it from its own LiveArea bubble. The port includes its YoYo Loader–based runtime and keeps its game data in `ux0:data/stt/`.
 
-An unofficial PS Vita port of Noah N. Copeland’s *Sonic Triple Trouble 16-Bit*. It runs the GameMaker Android ARMv7 runner through a standalone loader based on YoYo Loader. The Vita build has its own LiveArea bubble and stores its files in `ux0:data/stt/`.
+> **v0.0.1 is VERY experimental and nowhere near complete.** The game runs on Vita hardware, but frame rates can dip into the 20s. Some palette effects are simplified, audio playback can report track-position errors, and full-game progression and saves still need testing.
 
-The maintainer confirmed that this build runs on physical Vita hardware. Vita3K displayed the title screen and the Great Turquoise Act 1 demo. Full-game progression, saves, and performance across stages still need testing. Frame rates can dip into the 20s on hardware, some palette effects are simplified, and audio track-position errors can occur.
+## Installation
 
-## Install the release packages
+Before launching, enable [kubridge](https://github.com/TheOfficialFloW/kubridge/releases) as a kernel plugin and install `libshacccg.suprx` in `ur0:data/` or `ur0:data/external/`.
 
-1. Download [STT16-v0.0.1.vpk](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/releases/download/v0.0.1/STT16-v0.0.1.vpk) and [STT16-v0.0.1-Data.zip](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/releases/download/v0.0.1/STT16-v0.0.1-Data.zip) from the release.
-2. Install the VPK in VitaShell and extract the ZIP into `ux0:data/`. Check that `ux0:data/stt/game/game.apk` and `ux0:data/stt/game/assets/atlases.bin` exist.
-3. Launch the **Sonic Triple Trouble 16-Bit** bubble. The port requires [kubridge](https://github.com/TheOfficialFloW/kubridge/releases) and `libshacccg.suprx` in `ur0:data/` or `ur0:data/external/`.
+1. Install [STT16-v0.0.1.vpk](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/releases/download/v0.0.1/STT16-v0.0.1.vpk) with VitaShell.
+2. Extract [STT16-v0.0.1-Data.zip](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/releases/download/v0.0.1/STT16-v0.0.1-Data.zip) directly into `ux0:data/`. Check that `ux0:data/stt/game/game.apk` and `ux0:data/stt/game/assets/atlases.bin` are both present.
+3. Launch **Sonic Triple Trouble 16-Bit** from LiveArea.
 
-## Build a local copy with the patcher
+## Building and reporting issues
 
-1. Get the original **Android 1.2.8 32-bit** build of the fangame and extract its APK. [Original game on Game Jolt](https://gamejolt.com/games/sonictripletrouble16bit/322794)
-2. Download and unpack the source from [v0.0.1](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/releases/tag/v0.0.1). On a PC you’ll need Python 3.11 or newer, a C compiler, and FFmpeg with libvorbis.
-3. From that directory, generate the VPK and external data.
+To generate the packages from the Android APK or compile the native loader, see the [build guide](docs/BUILD.md).
 
-   ```sh
-   python -m pip install -r requirements.txt
-   python patcher.py /path/to/sonic-armv7.apk
-   ```
-
-4. Install `VitaFiles/STT16-v0.0.1.vpk` with VitaShell. Extract `VitaFiles/STT16-v0.0.1-Data.zip` into `ux0:data/`. Check that the APK ends up at `ux0:data/stt/game/game.apk` and the atlas at `ux0:data/stt/game/assets/atlases.bin`.
-5. Launch the **Sonic Triple Trouble 16-Bit** bubble. The Vita needs [kubridge](https://github.com/TheOfficialFloW/kubridge/releases) configured as a kernel plugin and `libshacccg.suprx` installed in `ur0:data/` or `ur0:data/external/`.
-
-The patcher checks the original APK by SHA-256 and prepares the VPK, LiveArea art and optimized game data on your PC. For the local patcher, supply your own copy of the APK. The game's title ID is **STTV00001**.
-
-## Upgrading from a test build
-
-Keep saves under `ux0:data/stt/game/assets/` and back up your configuration. Replace `game.apk` and `assets/atlases.bin` together if upgrading from an earlier asset pack. The official v0.0.1 VPK uses the same loader as the final Fidelity release candidate. Verify `doubleBuffering=0`, `debugMode=0`, `nativePNG=0`, and `forceGLES1=0` in your existing `yyl.cfg` to match the tested defaults. If triple buffering causes memory or latency problems, use `doubleBuffering=1`.
-
-## Development
-
-- [Build the native loader](docs/BUILD.md)
-- [Texture fidelity audit](docs/texture-audit.csv)
-- [Changelog](CHANGELOG.md)
-- [Report a bug](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/issues/new/choose)
-
-To collect timing diagnostics, set `debugMode=1` and `profileFrames=1` in `ux0:data/stt/game/yyl.cfg`. The loader writes frames taking at least 25 ms to `ux0:data/stt/shared/yyl.log` and reports the time before presentation and inside presentation. Restore `debugMode=0` for normal play.
+When [reporting a bug](https://github.com/OtterGamingGH/Sonic-Triple-Trouble-16-Bit-Vita-Port/issues/new/choose), include the port version, your Vita model or Vita3K version, and the stage or menu where it happened. The [changelog](CHANGELOG.md) lists the public releases.
 
 ## Credits
 

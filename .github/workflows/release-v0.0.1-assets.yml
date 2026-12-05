@@ -12,7 +12,22 @@ permissions:
 concurrency: release-v0.0.1-assets
 
 jobs:
+  assets:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ready=$(gh release view v0.0.1 --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '[.assets[].name] | contains(["STT16-v0.0.1.vpk","STT16-v0.0.1-Data.zip"])')
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
   package:
+    needs: assets
+    if: needs.assets.outputs.ready != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,13 +65,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload v0.0.1 VitaFiles/STT16-v0.0.1.vpk VitaFiles/STT16-v0.0.1-Data.zip
-          cp CHANGELOG.md release-notes.md
+
+  notes:
+    needs: [assets, package]
+    if: always() && needs.assets.result == 'success' && (needs.assets.outputs.ready == 'true' || needs.package.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish player-facing release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk '/^## / { if (found) exit; found = ($0 == "## v0.0.1"); next } found' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
           cat >> release-notes.md <<'INSTALL'
 
-          ### Install the ready-to-use Vita packages
+          ### Installation
 
-          1. Install **STT16-v0.0.1.vpk** in VitaShell.
-          2. Extract **STT16-v0.0.1-Data.zip** into `ux0:data/` so that `stt/game/game.apk` is inside that directory.
-          3. Start the Sonic bubble. The port requires kubridge and `libshacccg.suprx`.
+          1. Enable kubridge as a kernel plugin and install `libshacccg.suprx` in `ur0:data/` or `ur0:data/external/`.
+          2. Install **STT16-v0.0.1.vpk** with VitaShell.
+          3. Extract **STT16-v0.0.1-Data.zip** directly into `ux0:data/` and launch **Sonic Triple Trouble 16-Bit** from LiveArea.
           INSTALL
-          gh release edit v0.0.1 --notes-file release-notes.md --prerelease
+          gh release edit v0.0.1 --notes-file release-notes.md

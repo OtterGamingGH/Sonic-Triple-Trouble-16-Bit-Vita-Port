@@ -1,4 +1,17 @@
-# Rebuild the loader
+# Building the Vita port
+
+## Generate the install packages
+
+Use the original **Android 1.2.8 32-bit (ARMv7)** APK from the [fangame’s Game Jolt page](https://gamejolt.com/games/sonictripletrouble16bit/322794). On your PC, install Python 3.11 or newer, a C compiler and FFmpeg with libvorbis support. From the repository root, run
+
+```sh
+python -m pip install -r requirements.txt
+python patcher.py /path/to/sonic-armv7.apk
+```
+
+The patcher verifies the APK checksum and uses the bundled loader to produce the VPK and external data ZIP in `VitaFiles/`. Follow the [installation instructions](../README.md#installation) for those two files.
+
+## Rebuild the native loader
 
 Use a softfp VitaSDK. The tested toolchain is VitaSDK snapshot `sdk-vita_softfp-snapshot-20261123.969.1` with the Nightly softfp dependency archives from Rinnegatamante. Use the libsndfile archive from the pinned YoYo Loader source tree.
 
@@ -9,7 +22,7 @@ make -j8 install SOFTFP_ABI=1 NO_SPLASHSCREEN=1 \
   SHARED_RENDERTARGETS=1 ENABLE_LEGACY_PIPELINE=1 HAVE_SHADER_CACHE=1
 ```
 
-Use Rinnegatamante's OpenAL Soft `vgl` branch at `e2249c4026c2c2f6106047db4c18dd6237491f01`. Apply `vendor/openal-patches/stt-vita.patch` in the OpenAL checkout. It sets the port-specific config path and includes the Vita mixer and allocation fixes described above. Then install the library:
+Use Rinnegatamante's OpenAL Soft `vgl` branch at `e2249c4026c2c2f6106047db4c18dd6237491f01`. Apply `vendor/openal-patches/stt-vita.patch` in the OpenAL checkout. It sets the port-specific config path and includes the Vita mixer and allocation fixes. Then install the library:
 
 ```sh
 CMAKE_POLICY_VERSION_MINIMUM=3.5 cmake -S . -B build \
@@ -28,3 +41,7 @@ python check_alignment.py build-loader/STTLoader
 cp build-loader/stt-loader.bin vendor/stt-loader.bin
 python patcher.py /path/to/sonic-armv7.apk
 ```
+
+## Frame timing
+
+Set `debugMode=1` and `profileFrames=1` in `ux0:data/stt/game/yyl.cfg` to log frames taking at least 25 ms. The log at `ux0:data/stt/shared/yyl.log` separates time before presentation from time spent presenting the frame. Restore `debugMode=0` for normal play.
